@@ -1,0 +1,28 @@
+
+# IDE and editor files
+.idea/
+.vscode/
+*.iml
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Backend build artifacts
+target/
+
+# Frontend dependencies and build artifacts
+node_modules/
+dist/
+coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# JMeter generated results
+*.jtl

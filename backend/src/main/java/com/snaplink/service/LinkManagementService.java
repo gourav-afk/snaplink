@@ -1,0 +1,86 @@
+package com.snaplink.service;
+
+import com.snaplink.dto.request.ShortenLinkRequest;
+import com.snaplink.dto.response.ShortenLinkResponse;
+import com.snaplink.entity.UrlMapping;
+import com.snaplink.entity.User;
+import com.snaplink.exception.ResourceNotFoundException;
+import com.snaplink.repository.UrlMappingRepository;
+import com.snaplink.repository.UserRepository;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+
+import java.security.Principal;
+import java.util.Random;
+
+@Service
+@RequiredArgsConstructor
+public class LinkManagementService {
+    private final UserRepository userRepository;
+    private final UrlMappingRepository urlMappingRepository;
+
+    public ShortenLinkResponse shortenUrl(ShortenLinkRequest request, Principal principal) {
+        String originalUrl = request.getOriginalUrl();
+        User user = userRepository
+                .findByUsername(principal.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found " + principal.getName()));
+
+        String shortenedUrl = generateShortUrl(originalUrl);
+
+        UrlMapping urlMapping = UrlMapping.builder()
+                .originalLink(originalUrl)
+                .shortenedLink(shortenedUrl)
+                .user(user)
+                .build();
+
+        urlMapping = urlMappingRepository.save(urlMapping);
+
+        return toShortenLinkResponse(urlMapping);
+    }
+
+    private String generateShortUrl(String originalUrl) {
+        Random random = new Random();
+        String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "1234567890" + "abcdefghijklmnopqrstuvwxyz";
+
+        StringBuilder shortUrl = new StringBuilder(8);
+
+        for (int i = 0; i < 8; i++) {
+            shortUrl.append(characters.charAt(random.nextInt(characters.length())));
+        }
+        return shortUrl.toString();
+    }
+
+    private ShortenLinkResponse toShortenLinkResponse(UrlMapping urlMapping){
+        return ShortenLinkResponse.builder()
+                .id(urlMapping.getId())
+                .originalUrl(urlMapping.getOriginalUrl())
+                .shortenUrl(urlMapping.getShortUrl())
+                .createdAt(urlMapping.getCreatedAt())
+                .username(urlMapping.getUser().getUsername())
+                .totalClicks(urlMapping.getClickCount())
+                .build();
+    }
+
+    public ShortenLinkResponse editOriginalUrl(ShortenLinkRequest request, Principal principal, String shortUrl) {
+        String originalUrl = request.getOriginalUrl();
+
+        UrlMapping urlMapping = urlMappingRepository.findByShortUrlAndUser_Username(shortUrl, principal.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("Url mapping not found " + principal.getName()));
+
+        urlMapping.setOriginalUrl(originalUrl);
+
+        UrlMapping savedUrlMapping = urlMappingRepository.save(urlMapping);
+        return toShortenLinkResponse(savedUrlMapping);
+    }
+
+    public void deleteUrlMapping(Principal principal, String shortUrl) {
+
+        UrlMapping urlMapping = urlMappingRepository
+                .findByShortUrlAndUser_Username(shortUrl, principal.getName())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Short URL not found"));
+
+        urlMappingRepository.delete(urlMapping);
+    }
+}
