@@ -88,12 +88,12 @@ public class LinkManagementService {
         return toShortenLinkResponse(updatedUrlMapping);
     }
 
+    @Transactional
     public void deleteUrlMapping(Principal principal, String shortUrl) {
 
         UrlMapping urlMapping = urlMappingRepository
-                .findByShortUrlAndUser_Username(shortUrl, principal.getName())
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Short URL not found"));
+                .findForUpdateByShortUrlAndUser_Username(shortUrl, principal.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("URL mapping not found " + principal.getName()));
 
         urlMappingRepository.delete(urlMapping);
     }
