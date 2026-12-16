@@ -7,6 +7,7 @@ import com.snaplink.entity.User;
 import com.snaplink.exception.ResourceNotFoundException;
 import com.snaplink.repository.UrlMappingRepository;
 import com.snaplink.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -62,16 +63,29 @@ public class LinkManagementService {
                 .build();
     }
 
-    public ShortenLinkResponse editOriginalUrl(ShortenLinkRequest request, Principal principal, String shortUrl) {
+    @Transactional
+    public ShortenLinkResponse editOriginalUrl(
+            ShortenLinkRequest request,
+            Principal principal,
+            String shortUrl
+    ) {
         String originalUrl = request.getOriginalUrl();
+        String username = principal.getName();
 
-        UrlMapping urlMapping = urlMappingRepository.findByShortUrlAndUser_Username(shortUrl, principal.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("Url mapping not found " + principal.getName()));
+        int affectedRows = urlMappingRepository.updateOriginalUrl(
+                shortUrl, username, originalUrl
+        );
 
-        urlMapping.setOriginalUrl(originalUrl);
+        if (affectedRows == 0)
+            throw new ResourceNotFoundException("Short URL not found");
 
-        UrlMapping savedUrlMapping = urlMappingRepository.save(urlMapping);
-        return toShortenLinkResponse(savedUrlMapping);
+        UrlMapping updatedUrlMapping = urlMappingRepository
+                .findByShortUrlAndUser_Username(shortUrl, username)
+                .orElseThrow(() -> new IllegalStateException(
+                        "URL mapping missing after successful update"
+                ));
+
+        return toShortenLinkResponse(updatedUrlMapping);
     }
 
     public void deleteUrlMapping(Principal principal, String shortUrl) {

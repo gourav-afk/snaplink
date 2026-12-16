@@ -21,6 +21,23 @@ public interface UrlMappingRepository extends JpaRepository<UrlMapping, Long> {
     );
 
     @Modifying
+    @Query("""
+        UPDATE UrlMapping u
+        SET u.originalUrl = :originalUrl
+        WHERE u.shortUrl = :shortUrl
+        AND u.user.id IN (
+            SELECT usr.id
+            FROM User usr
+            WHERE usr.username = :username
+        )
+        """)
+    int updateOriginalUrl(
+            @Param("shortUrl") String shortUrl,
+            @Param("username") String username,
+            @Param("originalUrl") String originalUrl
+    );
+
+    @Modifying
     @Query("UPDATE UrlMapping SET clickCount = clickCount + 1 WHERE shortUrl = :shortUrl")
     int incrementClickCount(@Param("shortUrl") String shortUrl);
 }
