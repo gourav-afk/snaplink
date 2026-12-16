@@ -10,9 +10,11 @@ import com.snaplink.repository.UserRepository;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.security.Principal;
+import java.sql.SQLException;
 import java.util.Random;
 
 @Service
@@ -21,26 +23,48 @@ public class LinkManagementService {
     private final UserRepository userRepository;
     private final UrlMappingRepository urlMappingRepository;
 
-    public ShortenLinkResponse shortenUrl(ShortenLinkRequest request, Principal principal) {
+    public ShortenLinkResponse shortenUrl(
+            ShortenLinkRequest request, Principal principal) {
+
         String originalUrl = request.getOriginalUrl();
+
         User user = userRepository
                 .findByUsername(principal.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found " + principal.getName()));
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "User not found " + principal.getName()));
 
-        String shortenedUrl = generateShortUrl(originalUrl);
+        for (int i = 0; i < 5; i++) {
 
-        UrlMapping urlMapping = UrlMapping.builder()
-                .originalLink(originalUrl)
-                .shortenedLink(shortenedUrl)
-                .user(user)
-                .build();
+            String shortenedUrl = generateShortUrl();
 
-        urlMapping = urlMappingRepository.save(urlMapping);
+            UrlMapping urlMapping = UrlMapping.builder()
+                    .originalLink(originalUrl)
+                    .shortenedLink(shortenedUrl)
+                    .user(user)
+                    .build();
 
-        return toShortenLinkResponse(urlMapping);
+            try {
+                urlMapping = urlMappingRepository.save(urlMapping);
+            } catch (DataIntegrityViolationException exception) {
+
+                Throwable cause = exception.getMostSpecificCause();
+
+                if (cause instanceof SQLException sqlException
+                        && sqlException.getErrorCode() == 1062) {
+                    continue;
+                }
+
+                throw exception;
+            }
+
+            return toShortenLinkResponse(urlMapping);
+        }
+
+        throw new IllegalStateException(
+                "Failed to generate a unique short URL after 5 attempts");
     }
 
-    private String generateShortUrl(String originalUrl) {
+    private String generateShortUrl() {
         Random random = new Random();
         String characters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ" + "1234567890" + "abcdefghijklmnopqrstuvwxyz";
 
