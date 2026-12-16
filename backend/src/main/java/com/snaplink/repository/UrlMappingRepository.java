@@ -2,7 +2,9 @@ package com.snaplink.repository;
 
 import com.snaplink.entity.UrlMapping;
 import com.snaplink.entity.User;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,4 +42,8 @@ public interface UrlMappingRepository extends JpaRepository<UrlMapping, Long> {
     @Modifying
     @Query("UPDATE UrlMapping SET clickCount = clickCount + 1 WHERE shortUrl = :shortUrl")
     int incrementClickCount(@Param("shortUrl") String shortUrl);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<UrlMapping> findForUpdateByShortUrlAndUser_Username(
+            String shortUrl, String username);
 }
