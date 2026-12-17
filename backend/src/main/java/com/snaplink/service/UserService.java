@@ -8,11 +8,14 @@ import com.snaplink.repository.UserRepository;
 import com.snaplink.dto.response.JwtAuthenticationResponse;
 import com.snaplink.security.jwt.JwtUtils;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
+import java.sql.SQLException;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +33,16 @@ public class UserService {
             throw new ResourceConflictException("Email already exists");
 
         user.setPassword(passwordEncoder.encode(user.getPassword()));
-        return userRepository.save(user);
+
+        try {
+            return userRepository.save(user);
+        }catch (DataIntegrityViolationException exception){
+            Throwable ex = exception.getMostSpecificCause();
+            if(ex instanceof SQLException && ((SQLException) ex).getErrorCode() == 1062)
+                throw  new ResourceConflictException("Username or email already exists");
+
+            throw exception;
+        }
     }
 
     public JwtAuthenticationResponse loginUser(LoginRequest loginRequest) {
