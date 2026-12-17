@@ -1,0 +1,38 @@
+[1mdiff --git a/backend/src/main/java/com/snaplink/service/UserService.java b/backend/src/main/java/com/snaplink/service/UserService.java[m
+[1mindex 02e251a..d78bf76 100644[m
+[1m--- a/backend/src/main/java/com/snaplink/service/UserService.java[m
+[1m+++ b/backend/src/main/java/com/snaplink/service/UserService.java[m
+[36m@@ -8,12 +8,15 @@[m [mimport com.snaplink.repository.UserRepository;[m
+ import com.snaplink.dto.response.JwtAuthenticationResponse;[m
+ import com.snaplink.security.jwt.JwtUtils;[m
+ import lombok.RequiredArgsConstructor;[m
+[32m+[m[32mimport org.springframework.dao.DataIntegrityViolationException;[m
+ import org.springframework.security.authentication.AuthenticationManager;[m
+ import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;[m
+ import org.springframework.security.core.Authentication;[m
+ import org.springframework.security.crypto.password.PasswordEncoder;[m
+ import org.springframework.stereotype.Service;[m
+ [m
+[32m+[m[32mimport java.sql.SQLException;[m
+[32m+[m
+ @Service[m
+ @RequiredArgsConstructor[m
+ public class UserService {[m
+[36m@@ -30,7 +33,16 @@[m [mpublic class UserService {[m
+             throw new ResourceConflictException("Email already exists");[m
+ [m
+         user.setPassword(passwordEncoder.encode(user.getPassword()));[m
+[31m-        return userRepository.save(user);[m
+[32m+[m
+[32m+[m[32m        try {[m
+[32m+[m[32m            return userRepository.save(user);[m
+[32m+[m[32m        }catch (DataIntegrityViolationException exception){[m
+[32m+[m[32m            Throwable ex = exception.getMostSpecificCause();[m
+[32m+[m[32m            if(ex instanceof SQLException && ((SQLException) ex).getErrorCode() == 1062)[m
+[32m+[m[32m                throw  new ResourceConflictException("Username or email already exists");[m
+[32m+[m
+[32m+[m[32m            throw exception;[m
+[32m+[m[32m        }[m
+     }[m
+ [m
+     public JwtAuthenticationResponse loginUser(LoginRequest loginRequest) {[m
