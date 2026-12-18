@@ -8,7 +8,6 @@ import com.snaplink.exception.ResourceNotFoundException;
 import com.snaplink.repository.UrlMappingRepository;
 import com.snaplink.repository.UserRepository;
 import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -117,7 +116,7 @@ public class LinkManagementService {
 
         UrlMapping urlMapping = urlMappingRepository
                 .findForUpdateByShortUrlAndUser_Username(shortUrl, principal.getName())
-                .orElseThrow(() -> new ResourceNotFoundException("URL mapping not found " + principal.getName()));
+                .orElseThrow(() -> new ResourceNotFoundException("URL mapping not found"));
 
         urlMappingRepository.delete(urlMapping);
     }
